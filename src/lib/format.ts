@@ -23,12 +23,17 @@ export function waLink(phone: string): string {
   return `https://wa.me/${digitsOnly(phone)}`;
 }
 
-/** ISO (aaaa-mm-dd) -> dd/mm/aaaa. Retorna "—" quando vazio/inválido. */
+/** ISO (aaaa-mm-dd ou timestamp completo) -> dd/mm/aaaa. Retorna "—" quando vazio/inválido. */
 export function formatDate(iso: string): string {
   if (!iso) return "—";
-  const [y, m, d] = iso.split("-");
-  if (!y || !m || !d) return "—";
-  return `${d}/${m}/${y}`;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    const [y, m, d] = iso.split("-");
+    if (!y || !m || !d) return "—";
+    return `${d}/${m}/${y}`;
+  }
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return "—";
+  return parsed.toLocaleDateString("pt-BR");
 }
 
 /** Iniciais para o avatar: "Barbearia Castro" -> "BC". */

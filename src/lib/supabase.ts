@@ -12,9 +12,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  * segurança do banco e vive só nas variáveis do servidor/Vercel).
  */
 const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"] as string | undefined;
-const supabaseAnonKey = import.meta.env["VITE_SUPABASE_ANON_KEY"] as
-  | string
-  | undefined;
+const supabaseAnonKey = import.meta.env["VITE_SUPABASE_ANON_KEY"] as string | undefined;
 
 /** true quando as duas variáveis estão configuradas. */
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);

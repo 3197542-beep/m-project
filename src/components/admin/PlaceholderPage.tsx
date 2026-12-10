@@ -17,7 +17,9 @@ export function PlaceholderPage({
           <Icon className="h-8 w-8" />
         </span>
         <h1 className="mt-4 text-2xl font-bold text-white">{title}</h1>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-400">{description}</p>
+        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-400">
+          {description}
+        </p>
         <p className="mt-4 inline-flex rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-300">
           Em breve
         </p>

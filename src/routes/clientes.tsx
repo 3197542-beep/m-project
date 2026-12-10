@@ -2,15 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, Search } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
-import { ClientModal, type ClientModalMode } from "@/components/admin/ClientModal";
-import { ClientsTable } from "@/components/admin/ClientsTable";
-import { DEMO_MODE, type AdminClient, type ClientStatus } from "@/lib/demo";
+import { ClientForm } from "@/components/admin/ClientForm";
+import { RealClientsTable } from "@/components/admin/RealClientsTable";
 import {
-  getClients,
-  reactivateBusiness,
-  saveClientToSupabase,
-  suspendBusiness,
-} from "@/lib/services";
+  deleteClient,
+  listClients,
+  setClientStatus,
+  type Client,
+  type ClientStatus,
+} from "@/lib/clients";
+import { digitsOnly } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/clientes")({
@@ -20,18 +21,22 @@ export const Route = createFileRoute("/clientes")({
   component: ClientesPage,
 });
 
-const FILTERS: ("Todos" | ClientStatus)[] = ["Todos", "Ativo", "Pendente", "Suspenso"];
+type ModalState = { client: Client | null; mode: "create" | "edit" | "view" } | null;
+
+const FILTERS: { value: "todos" | ClientStatus; label: string }[] = [
+  { value: "todos", label: "Todos" },
+  { value: "ativo", label: "Ativos" },
+  { value: "suspenso", label: "Suspensos" },
+];
 
 function ClientesPage() {
   const { busca } = Route.useSearch();
-  const [clients, setClients] = useState<AdminClient[]>([]);
+  const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState(busca);
-  const [statusFilter, setStatusFilter] = useState<"Todos" | ClientStatus>("Todos");
-  const [modalOpen, setModalOpen] = useState(false);
-  const [modalMode, setModalMode] = useState<ClientModalMode>("create");
-  const [selectedClient, setSelectedClient] = useState<AdminClient | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"todos" | ClientStatus>("todos");
+  const [modal, setModal] = useState<ModalState>(null);
 
   useEffect(() => {
     setSearch(busca);
@@ -41,10 +46,11 @@ function ClientesPage() {
     let cancelled = false;
     async function load() {
       try {
-        const list = await getClients();
+        const list = await listClients();
         if (!cancelled) setClients(list);
       } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : "Não foi possível carregar os clientes.");
+        if (!cancelled)
+          setError(e instanceof Error ? e.message : "Não foi possível carregar os clientes.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -57,62 +63,43 @@ function ClientesPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const digits = digitsOnly(search);
     return clients.filter((c) => {
       const matchesSearch =
         !q ||
-        c.name.toLowerCase().includes(q) ||
-        c.segment.toLowerCase().includes(q) ||
-        c.city.toLowerCase().includes(q);
-      const matchesStatus = statusFilter === "Todos" || c.status === statusFilter;
+        c.nome.toLowerCase().includes(q) ||
+        c.site_url.toLowerCase().includes(q) ||
+        (digits.length > 0 && digitsOnly(c.whatsapp).includes(digits));
+      const matchesStatus = statusFilter === "todos" || c.status === statusFilter;
       return matchesSearch && matchesStatus;
     });
   }, [clients, search, statusFilter]);
 
-  function openModal(mode: ClientModalMode, client: AdminClient | null) {
-    setModalMode(mode);
-    setSelectedClient(client);
-    setModalOpen(true);
-  }
-
-  async function handleSave(updated: AdminClient) {
-    if (DEMO_MODE) {
-      setClients((list) => {
-        const exists = list.some((c) => c.id === updated.id);
-        return exists ? list.map((c) => (c.id === updated.id ? updated : c)) : [updated, ...list];
-      });
-      setModalOpen(false);
-      return;
-    }
-    const res = await saveClientToSupabase(updated);
-    if (!res.ok) {
-      setError(res.error ?? "Não foi possível salvar o cliente.");
-      return;
-    }
+  function saved(c: Client) {
     setClients((list) => {
-      const exists = list.some((c) => c.id === updated.id);
-      return exists ? list.map((c) => (c.id === updated.id ? updated : c)) : [updated, ...list];
+      const exists = list.some((x) => x.id === c.id);
+      return exists ? list.map((x) => (x.id === c.id ? c : x)) : [c, ...list];
     });
-    setModalOpen(false);
+    setModal(null);
   }
 
-  async function handleToggleStatus(client: AdminClient) {
-    const suspending = client.status !== "Suspenso";
-    if (DEMO_MODE) {
-      setClients((list) =>
-        list.map((c) => (c.id === client.id ? { ...c, status: suspending ? "Suspenso" : "Ativo" } : c)),
-      );
-      return;
+  async function handleToggle(c: Client) {
+    try {
+      const updated = await setClientStatus(c.id, c.status === "ativo" ? "suspenso" : "ativo");
+      setClients((list) => list.map((x) => (x.id === c.id ? updated : x)));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível alterar o status.");
     }
-    const res = suspending
-      ? await suspendBusiness(client.slug)
-      : await reactivateBusiness(client.slug);
-    if (!res.ok) {
-      setError(res.error ?? "Não foi possível alterar o status.");
-      return;
+  }
+
+  async function handleDelete(c: Client) {
+    if (!window.confirm("Tem certeza? Essa ação não pode ser desfeita")) return;
+    try {
+      await deleteClient(c.id);
+      setClients((list) => list.filter((x) => x.id !== c.id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível excluir.");
     }
-    setClients((list) =>
-      list.map((c) => (c.id === client.id ? { ...c, status: suspending ? "Suspenso" : "Ativo" } : c)),
-    );
   }
 
   return (
@@ -122,12 +109,11 @@ function ClientesPage() {
           <h1 className="text-2xl font-bold text-white">Clientes</h1>
           <p className="mt-0.5 text-sm text-slate-400">
             {filtered.length} de {clients.length} clientes
-            {DEMO_MODE ? " (demonstração)" : ""}
           </p>
         </div>
         <button
           type="button"
-          onClick={() => openModal("create", null)}
+          onClick={() => setModal({ client: null, mode: "create" })}
           className="inline-flex items-center gap-2 rounded-xl bg-[#0075FF] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0063d8]"
         >
           <Plus className="h-4 w-4" />
@@ -147,24 +133,24 @@ function ClientesPage() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nome, segmento ou cidade..."
+            placeholder="Buscar por nome, site ou WhatsApp..."
             className="w-full rounded-xl border border-white/10 bg-[#0f1535]/80 py-2.5 pr-3 pl-9 text-sm text-white placeholder:text-slate-500 focus:border-[#0075FF] focus:outline-none"
           />
         </div>
         <div className="flex flex-wrap gap-2">
           {FILTERS.map((f) => (
             <button
-              key={f}
+              key={f.value}
               type="button"
-              onClick={() => setStatusFilter(f)}
+              onClick={() => setStatusFilter(f.value)}
               className={cn(
                 "rounded-full px-3.5 py-2 text-xs font-semibold transition-colors",
-                statusFilter === f
+                statusFilter === f.value
                   ? "bg-[#0075FF] text-white"
                   : "border border-white/10 bg-[#0f1535]/80 text-slate-300 hover:text-white",
               )}
             >
-              {f}
+              {f.label}
             </button>
           ))}
         </div>
@@ -178,22 +164,24 @@ function ClientesPage() {
             ))}
           </div>
         ) : (
-          <ClientsTable
+          <RealClientsTable
             clients={filtered}
-            onView={(c) => openModal("view", c)}
-            onEdit={(c) => openModal("edit", c)}
-            onToggleStatus={handleToggleStatus}
+            onView={(c) => setModal({ client: c, mode: "view" })}
+            onEdit={(c) => setModal({ client: c, mode: "edit" })}
+            onToggle={handleToggle}
+            onDelete={handleDelete}
           />
         )}
       </div>
 
-      <ClientModal
-        open={modalOpen}
-        mode={modalMode}
-        client={selectedClient}
-        onClose={() => setModalOpen(false)}
-        onSave={handleSave}
-      />
+      {modal && (
+        <ClientForm
+          client={modal.client}
+          readOnly={modal.mode === "view"}
+          onSaved={saved}
+          onClose={() => setModal(null)}
+        />
+      )}
     </AdminLayout>
   );
 }

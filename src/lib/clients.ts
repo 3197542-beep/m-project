@@ -119,7 +119,9 @@ export function buildMonthlyReports(clients: Client[], now = new Date()): Monthl
     const year = date.getFullYear();
     const month = date.getMonth();
     const key = `${year}-${String(month + 1).padStart(2, "0")}`;
-    const createdUntil = clients.filter((c) => new Date(c.created_at) <= new Date(year, month + 1, 0, 23, 59, 59, 999));
+    const createdUntil = clients.filter(
+      (c) => new Date(c.created_at) <= new Date(year, month + 1, 0, 23, 59, 59, 999),
+    );
     const newCount = clients.filter((c) => {
       const d = new Date(c.created_at);
       return d.getFullYear() === year && d.getMonth() === month;

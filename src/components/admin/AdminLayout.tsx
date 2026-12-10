@@ -1,10 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   BarChart3,
   Bell,
   ChevronDown,
-  FlaskConical,
   Globe,
   Headphones,
   LayoutDashboard,
@@ -19,7 +18,6 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { DEMO_MODE } from "@/lib/demo";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
@@ -50,10 +48,11 @@ function Logo() {
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const navigate = useNavigate();
 
   async function handleSignOut() {
     await supabase.auth.signOut();
-    window.location.href = "/";
+    void navigate({ to: "/login" });
   }
 
   return (
@@ -97,30 +96,78 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <div className="p-4">
         <div className="vw-glass rounded-2xl p-4 text-center">
           <Rocket className="mx-auto h-8 w-8 text-[#00C2FF]" />
-          <p className="mt-2 text-sm font-bold text-white">Cresça ainda mais!</p>
+          <p className="mt-2 text-sm font-bold text-white">Adicionar cliente</p>
           <p className="mt-1 text-xs leading-relaxed text-slate-400">
-            Indique novos clientes e ganhe comissões.
+            Cadastre um novo cliente e acompanhe o site dele por aqui.
           </p>
-          <button
-            type="button"
-            className="mt-3 w-full rounded-xl bg-[#0075FF] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0063d8]"
+          <Link
+            to="/clientes"
+            search={{ busca: "" }}
+            onClick={onNavigate}
+            className="mt-3 block w-full rounded-xl bg-[#0075FF] px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0063d8]"
           >
-            Indicar agora →
-          </button>
+            Cadastrar agora →
+          </Link>
         </div>
       </div>
     </div>
   );
 }
 
-export function AdminLayout({ children, hideDemoBadge }: { children: ReactNode; hideDemoBadge?: boolean }) {
+export function AdminLayout({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [authState, setAuthState] = useState<"checking" | "authed">("checking");
+  const [userEmail, setUserEmail] = useState("");
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const navigate = useNavigate();
+
+  // Guarda de sessão: sem login, o painel nem é exibido. O RLS da tabela
+  // `clientes` só devolve linhas do usuário logado, então sem sessão não
+  // há dado algum — nem erro críptico, nem lista vazia enganosa.
+  useEffect(() => {
+    let mounted = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      if (data.session) {
+        setUserEmail(data.session.user.email ?? "");
+        setAuthState("authed");
+      } else {
+        void navigate({ to: "/login" });
+      }
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return;
+      if (session) {
+        setUserEmail(session.user.email ?? "");
+        setAuthState("authed");
+      } else {
+        void navigate({ to: "/login" });
+      }
+    });
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [navigate]);
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
     void navigate({ to: "/clientes", search: { busca: search.trim() } });
+  }
+
+  async function handleSignOut() {
+    await supabase.auth.signOut();
+    void navigate({ to: "/login" });
+  }
+
+  if (authState === "checking") {
+    return (
+      <div className="vw-bg flex min-h-screen items-center justify-center">
+        <p className="text-sm text-slate-400">Carregando painel...</p>
+      </div>
+    );
   }
 
   return (
@@ -166,20 +213,11 @@ export function AdminLayout({ children, hideDemoBadge }: { children: ReactNode; 
             </button>
 
             <div className="min-w-0 flex-1">
-              <h1 className="truncate text-xl font-bold text-white sm:text-2xl">
-                Olá, Lucas!
-              </h1>
+              <h1 className="truncate text-xl font-bold text-white sm:text-2xl">Olá, Lucas!</h1>
               <p className="hidden text-sm text-slate-400 sm:block">
                 Aqui está o resumo do seu negócio hoje.
               </p>
             </div>
-
-            {DEMO_MODE && !hideDemoBadge && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-300">
-                <FlaskConical className="h-3.5 w-3.5" />
-                Dados de demonstração
-              </span>
-            )}
 
             <form onSubmit={handleSearch} className="relative hidden md:block">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
@@ -191,30 +229,54 @@ export function AdminLayout({ children, hideDemoBadge }: { children: ReactNode; 
               />
             </form>
 
-            <button
-              type="button"
-              aria-label="Notificações"
-              className="relative rounded-xl border border-white/10 bg-[#0f1535]/80 p-2.5 text-slate-300 transition-colors hover:text-white"
-            >
-              <Bell className="h-5 w-5" />
-              <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
-                3
-              </span>
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Notificações"
+                onClick={() => setNotifOpen((v) => !v)}
+                className="relative rounded-xl border border-white/10 bg-[#0f1535]/80 p-2.5 text-slate-300 transition-colors hover:text-white"
+              >
+                <Bell className="h-5 w-5" />
+              </button>
+              {notifOpen && (
+                <div className="absolute right-0 z-40 mt-2 w-64 rounded-2xl border border-white/10 bg-[#0f1535] p-4 shadow-xl">
+                  <p className="text-sm font-semibold text-white">Notificações</p>
+                  <p className="mt-1 text-xs text-slate-400">Nenhuma notificação ainda.</p>
+                </div>
+              )}
+            </div>
 
-            <button
-              type="button"
-              className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-[#0f1535]/80 py-1.5 pr-2.5 pl-1.5 transition-colors hover:bg-[#0f1535]"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#0075FF] to-[#8B5CF6] text-sm font-bold text-white">
-                L
-              </span>
-              <span className="hidden text-left leading-tight sm:block">
-                <span className="block text-sm font-semibold text-white">Lucas</span>
-                <span className="block text-xs text-slate-400">Administrador</span>
-              </span>
-              <ChevronDown className="hidden h-4 w-4 text-slate-400 sm:block" />
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileOpen((v) => !v)}
+                className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-[#0f1535]/80 py-1.5 pr-2.5 pl-1.5 transition-colors hover:bg-[#0f1535]"
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#0075FF] to-[#8B5CF6] text-sm font-bold text-white">
+                  L
+                </span>
+                <span className="hidden text-left leading-tight sm:block">
+                  <span className="block text-sm font-semibold text-white">Lucas</span>
+                  <span className="block text-xs text-slate-400">Administrador</span>
+                </span>
+                <ChevronDown className="hidden h-4 w-4 text-slate-400 sm:block" />
+              </button>
+              {profileOpen && (
+                <div className="absolute right-0 z-40 mt-2 w-64 rounded-2xl border border-white/10 bg-[#0f1535] p-3 shadow-xl">
+                  <p className="truncate px-2 py-1 text-xs text-slate-400">
+                    {userEmail || "Administrador"}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="mt-1 flex w-full items-center gap-2 rounded-xl px-2 py-2 text-sm text-slate-200 hover:bg-white/5"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Sair
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 

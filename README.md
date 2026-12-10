@@ -7,19 +7,36 @@ Glassmorphism: fundo azul-marinho profundo `#060B26`, cards translúcidos
 
 ## O que tem pronto
 
-- **Dashboard (`/`)** — KPIs (Total de Clientes, Faturamento Mensal, Lucro
-  Mensal, Sites Ativos), gráfico de área "Evolução do Faturamento" (Recharts),
-  gráfico de barras "Novos clientes por semana", "Atividade Recente",
-  "Clientes Recentes" e "Planos e Assinaturas" (donut + MRR).
-- **Clientes (`/clientes`)** — busca, filtro por status (Ativo, Pendente,
-  Suspenso), plano, valor mensal, vencimento, link rápido para o WhatsApp
-  (abre a conversa), modal para ver/adicionar/editar cliente e botão para
-  suspender ou reativar o site do cliente.
-- **Sites, Financeiro, Relatórios, Assinaturas, Suporte e Configurações** —
-  páginas "Em breve", com a estrutura pronta para crescer.
-- **Base Supabase** — `src/lib/supabase.ts` (cliente + tipos da tabela
-  `public.businesses`) e `src/lib/services.ts` (listar, suspender, reativar e
-  salvar negócios, com isolamento por `auth.uid()` e pronto para RLS).
+- **Login (`/login`)** — e-mail e senha do Supabase (Auth). Sem sessão, o
+  painel redireciona para o login; o botão "Sair" volta para `/login`.
+- **Dashboard (`/`)** — KPIs (Receita mensal, Total de clientes, Clientes
+  ativos, Clientes suspensos, Ticket médio, Novos no mês), tabela de clientes
+  com busca e filtro por status, modal ver/adicionar/editar, suspender,
+  reativar e excluir, e relatório mensal (gráficos + tabela dos últimos 12
+  meses). Tudo com dados reais da tabela `public.clientes` no Supabase.
+- **Clientes (`/clientes`)** — busca por nome, site ou WhatsApp, filtro por
+  status (Todos, Ativos, Suspensos) e o mesmo CRUD do Dashboard.
+- **Sites (`/sites`)** — lista dos sites dos clientes com link para abrir o
+  site e para o WhatsApp.
+- **Financeiro (`/financeiro`)** — KPIs e relatório mensal com os valores
+  contratados dos clientes ativos.
+- **Relatórios (`/relatorios`)** — relatório mensal dos últimos 12 meses.
+- **Assinaturas (`/assinaturas`)** — cada cliente ativo é uma assinatura
+  mensal; a receita recorrente (MRR) é a soma dos valores mensais ativos.
+- **Suporte (`/suporte`)** — ainda não foi montada (placeholder honesto).
+- **Configurações (`/configuracoes`)** — conta do administrador logado,
+  status da conexão com o Supabase e informações de segurança (RLS).
+- **Base Supabase** — `src/lib/supabase.ts` (cliente + `isSupabaseConfigured`)
+  e `src/lib/clients.ts` (CRUD e totais da tabela `public.clientes`, com
+  isolamento por `auth.uid()` via RLS).
+
+## Dados reais — sem números inventados
+
+O painel lê **apenas dados reais** da tabela `public.clientes`. Não há mais
+modo demonstração nem dados de exemplo no painel: valores financeiros são a
+soma dos valores mensais contratados dos clientes ativos. Ainda não há
+controle de pagamentos confirmados (Pix, boleto, cartão), então o painel não
+mostra "pagamentos recebidos" — só valores contratados.
 
 ## Rodar localmente
 
@@ -30,74 +47,54 @@ npm run dev
 
 O painel abre em `http://localhost:3000` (porta padrão do Vite).
 
-## Dados de demonstração x dados reais — leia com atenção
-
-O painel nasce em **modo demonstração** (`VITE_DEMO_MODE=true`, padrão). Os
-números da tela nesse modo — 127 clientes, R$ 18.450 de faturamento,
-R$ 11.200 de lucro, 118 sites ativos, MRR de R$ 16.870, divisão de planos
-52/34/14, o feed de atividades e clientes como "Clínica Vida Saudável" e
-"Studio Bella" — são **dados de exemplo** para o painel carregar 100%
-funcional. Eles ficam em `src/lib/demo.ts` e a tela mostra o selo
-"Dados de demonstração" enquanto o modo estiver ligado.
-
-A realidade hoje: a Vision Web tem 1 negócio cadastrado (Barbearia Castro,
-site-modelo) e nenhum controle de pagamentos — o faturamento real é
-**R$ 0,00**. No modo real o painel nunca inventa valores: mostra R$ 0,00 com
-"Sem dados de pagamento" até existir controle de pagamentos.
-
-### Trocar para os dados reais do Supabase
+### Configurar o Supabase
 
 1. Copie `.env.example` para `.env` e preencha com o projeto `db-barbearia`:
    `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
-2. Em `.env`, coloque `VITE_DEMO_MODE=false`.
+2. Rode a migration `supabase/migrations/20261210_clientes.sql` no editor SQL
+   do Supabase (cria a tabela `public.clientes` com RLS: cada administrador
+   só vê e edita os próprios clientes, `user_id = auth.uid()`).
 3. Reinicie o `npm run dev`.
 
-No modo real o painel lê a tabela `public.businesses` (slug, nome, nicho,
-plano, ativo, WhatsApp, cidade, Instagram) e calcula os KPIs a partir dela.
-Suspender/reativar um site grava `active` na tabela. A leitura pública do
-Supabase hoje só enxerga negócios ativos; para o administrador listar todos
-os clientes (inclusive suspensos) é preciso uma política RLS para o admin, por
-exemplo no editor SQL do Supabase:
-
-```sql
-create policy "admin full access" on public.businesses
-  for all to authenticated
-  using (auth.uid() = '<uid-do-admin>')
-  with check (auth.uid() = '<uid-do-admin>');
-```
-
-Troque `'<uid-do-admin>'` pelo `id` do usuário administrador em
-Authentication > Users. Sem essa política, o painel em modo real só consegue
-ler os negócios ativos e o dono só edita o próprio negócio.
+Sem as variáveis, o Dashboard mostra um aviso claro de configuração em vez
+de falhar sem explicação. Sem a tabela, mostra o erro do Supabase.
 
 ## Estrutura
 
 ```
 src/
   lib/
-    demo.ts       # dados de exemplo + flag DEMO_MODE
-    supabase.ts   # cliente Supabase + tipos de public.businesses
-    services.ts   # listar/suspender/reativar/salvar (demo ou Supabase)
-    format.ts     # formatação pt-BR (R$, datas, telefone, wa.me)
+    clients.ts        # CRUD + totais da tabela public.clientes
+    supabase.ts       # cliente Supabase + isSupabaseConfigured
+    format.ts         # formatação pt-BR (R$, datas, telefone, wa.me)
+    error-page.ts     # página de erro do servidor (pt-BR, tema escuro)
   components/admin/
-    AdminLayout.tsx      # sidebar + header responsivos
-    KpiCard.tsx          # card de métrica com sparkline
-    RevenueChart.tsx     # gráfico de área do faturamento
-    WeeklyClientsChart.tsx
-    RecentActivity.tsx
-    PlansDonut.tsx
-    ClientsTable.tsx     # tabela (compacta no Dashboard, completa em Clientes)
-    ClientModal.tsx      # ver/adicionar/editar cliente
-    PlaceholderPage.tsx
+    AdminLayout.tsx      # sidebar + header responsivos, guarda de sessão
+    ClientForm.tsx       # formulário ver/adicionar/editar cliente
+    RealClientsTable.tsx # tabela de clientes reais + selo de status
+    MonthlyReport.tsx    # relatório mensal (gráficos + tabela 12 meses)
+    PlaceholderPage.tsx  # placeholder honesto (Suporte)
   routes/
     index.tsx       # Dashboard
+    login.tsx       # login por e-mail/senha
     clientes.tsx    # gestão de clientes
     sites.tsx / financeiro.tsx / relatorios.tsx / assinaturas.tsx /
-    suporte.tsx / configuracoes.tsx   # "Em breve"
+    configuracoes.tsx  # dados reais
+    suporte.tsx     # "ainda não foi montada"
 ```
+
+## Limitações conhecidas
+
+- O relatório mensal dos meses anteriores usa o status atual do cliente
+  (não há histórico de status no banco), então a receita passada pode
+  divergir se um cliente foi suspenso depois. Para corrigir, seria preciso
+  registrar o histórico de status — isso exige mudança no banco e não foi
+  feito aqui.
+- A página de Suporte ainda não foi montada.
 
 ## Deploy
 
 O projeto está pronto para a Vercel: conecte o repositório, configure as
-variáveis `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` e `VITE_DEMO_MODE`
-no painel da Vercel e faça o deploy. Não suba o arquivo `.env` para o Git.
+variáveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` no painel da
+Vercel e faça o deploy. Não suba o arquivo `.env` para o Git. A chave
+service_role nunca vai para o frontend.

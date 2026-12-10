@@ -14,6 +14,7 @@ import { Route as AssinaturasRouteImport } from './routes/assinaturas'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
 import { Route as FinanceiroRouteImport } from './routes/financeiro'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as RelatoriosRouteImport } from './routes/relatorios'
 import { Route as SitesRouteImport } from './routes/sites'
 import { Route as SuporteRouteImport } from './routes/suporte'
@@ -43,6 +44,11 @@ const FinanceiroRoute = FinanceiroRouteImport.update({
   path: '/financeiro',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RelatoriosRoute = RelatoriosRouteImport.update({
   id: '/relatorios',
   path: '/relatorios',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/clientes': typeof ClientesRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/financeiro': typeof FinanceiroRoute
+  '/login': typeof LoginRoute
   '/relatorios': typeof RelatoriosRoute
   '/sites': typeof SitesRoute
   '/suporte': typeof SuporteRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByTo {
   '/clientes': typeof ClientesRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/financeiro': typeof FinanceiroRoute
+  '/login': typeof LoginRoute
   '/relatorios': typeof RelatoriosRoute
   '/sites': typeof SitesRoute
   '/suporte': typeof SuporteRoute
@@ -86,6 +94,7 @@ export interface FileRoutesById {
   '/clientes': typeof ClientesRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/financeiro': typeof FinanceiroRoute
+  '/login': typeof LoginRoute
   '/relatorios': typeof RelatoriosRoute
   '/sites': typeof SitesRoute
   '/suporte': typeof SuporteRoute
@@ -98,6 +107,7 @@ export interface FileRouteTypes {
     | '/clientes'
     | '/configuracoes'
     | '/financeiro'
+    | '/login'
     | '/relatorios'
     | '/sites'
     | '/suporte'
@@ -108,6 +118,7 @@ export interface FileRouteTypes {
     | '/clientes'
     | '/configuracoes'
     | '/financeiro'
+    | '/login'
     | '/relatorios'
     | '/sites'
     | '/suporte'
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '/clientes'
     | '/configuracoes'
     | '/financeiro'
+    | '/login'
     | '/relatorios'
     | '/sites'
     | '/suporte'
@@ -129,6 +141,7 @@ export interface RootRouteChildren {
   ClientesRoute: typeof ClientesRoute
   ConfiguracoesRoute: typeof ConfiguracoesRoute
   FinanceiroRoute: typeof FinanceiroRoute
+  LoginRoute: typeof LoginRoute
   RelatoriosRoute: typeof RelatoriosRoute
   SitesRoute: typeof SitesRoute
   SuporteRoute: typeof SuporteRoute
@@ -171,6 +184,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FinanceiroRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/relatorios': {
       id: '/relatorios'
       path: '/relatorios'
@@ -201,6 +221,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClientesRoute: ClientesRoute,
   ConfiguracoesRoute: ConfiguracoesRoute,
   FinanceiroRoute: FinanceiroRoute,
+  LoginRoute: LoginRoute,
   RelatoriosRoute: RelatoriosRoute,
   SitesRoute: SitesRoute,
   SuporteRoute: SuporteRoute,
