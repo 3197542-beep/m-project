@@ -113,7 +113,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-export function AdminLayout({ children }: { children: ReactNode }) {
+export function AdminLayout({ children, hideDemoBadge }: { children: ReactNode; hideDemoBadge?: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const navigate = useNavigate();
@@ -174,7 +174,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
               </p>
             </div>
 
-            {DEMO_MODE && (
+            {DEMO_MODE && !hideDemoBadge && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-300">
                 <FlaskConical className="h-3.5 w-3.5" />
                 Dados de demonstração
